@@ -18,6 +18,8 @@ export default function PortfolioTypographyHero({
   const containerRef = useRef<HTMLDivElement>(null)
   const exitWrappersRef = useRef<(HTMLDivElement | null)[]>([])
   const entranceWrappersRef = useRef<(HTMLDivElement | null)[]>([])
+  const parallaxWrappersRef = useRef<(HTMLDivElement | null)[]>([])
+  const strokePathsRef = useRef<(SVGPathElement | null)[]>([])
   const continueContainerRef = useRef<HTMLDivElement>(null)
   const continueBtnRef = useRef<HTMLButtonElement>(null)
   const reducedMotion = useReducedMotion()
@@ -25,6 +27,9 @@ export default function PortfolioTypographyHero({
   const entranceTimelineRef = useRef<gsap.core.Timeline | null>(null)
   const exitTimelineRef = useRef<gsap.core.Timeline | null>(null)
   const scrollTriggerRef = useRef<ScrollTrigger | null>(null)
+
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
+  const [pressedIdx, setPressedIdx] = useState<number | null>(null)
 
   // Track responsive screen mode (mobile portrait vs desktop/landscape)
   const [isMobile, setIsMobile] = useState<boolean>(() => {
@@ -46,18 +51,61 @@ export default function PortfolioTypographyHero({
     }
   }, [])
 
+  // Subtle depth-weighted cursor parallax across the 9 letters (desktop only)
+  useEffect(() => {
+    if (!isLoaded || reducedMotion || isMobile) return
+
+    const parallaxEls = parallaxWrappersRef.current.filter(Boolean) as HTMLDivElement[]
+    if (parallaxEls.length === 0) return
+
+    const xTo = parallaxEls.map((el) =>
+      gsap.quickTo(el, 'x', { duration: 0.75, ease: 'power3.out' })
+    )
+    const yTo = parallaxEls.map((el) =>
+      gsap.quickTo(el, 'y', { duration: 0.75, ease: 'power3.out' })
+    )
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      const nx = (e.clientX / window.innerWidth - 0.5) * 2
+      const ny = (e.clientY / window.innerHeight - 0.5) * 2
+
+      parallaxEls.forEach((_, idx) => {
+        // Foreground letters (P, O, R) shift slightly more than distant corridor letters
+        const depth = 1 - idx * 0.075
+        xTo[idx](nx * 11 * depth)
+        yTo[idx](ny * 8 * depth)
+      })
+    }
+
+    const onPointerLeave = () => {
+      parallaxEls.forEach((_, idx) => {
+        xTo[idx](0)
+        yTo[idx](0)
+      })
+    }
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true })
+    document.addEventListener('mouseleave', onPointerLeave)
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove)
+      document.removeEventListener('mouseleave', onPointerLeave)
+    }
+  }, [isLoaded, reducedMotion, isMobile])
+
   useEffect(() => {
     if (!isLoaded || !containerRef.current) return
 
     const entranceWrappers = entranceWrappersRef.current.filter(Boolean) as HTMLDivElement[]
     const exitWrappers = exitWrappersRef.current.filter(Boolean) as HTMLDivElement[]
+    const strokePaths = strokePathsRef.current.filter(Boolean) as SVGPathElement[]
     const continueBtn = continueBtnRef.current
     const continueContainer = continueContainerRef.current
 
     if (reducedMotion) {
-      // Immediate placement for reduced motion preference
       gsap.set(entranceWrappers, { y: 0, opacity: 1 })
       gsap.set(exitWrappers, { y: 0, opacity: 1 })
+      gsap.set(strokePaths, { strokeDashoffset: 0 })
       if (continueBtn && continueContainer) {
         gsap.set(continueContainer, { pointerEvents: 'none' })
         gsap.set(continueBtn, { opacity: 1, y: 0, pointerEvents: 'auto' })
@@ -65,33 +113,30 @@ export default function PortfolioTypographyHero({
       return
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
     // 1. Initial State Setup
-    // Ensure letters start below viewport and continue button is below and non-interactive
-    // ──────────────────────────────────────────────────────────────────────────
     gsap.set(entranceWrappers, {
-      y: () => window.innerHeight * 0.95,
+      y: () => window.innerHeight * 0.92,
       opacity: 0,
     })
     gsap.set(exitWrappers, { y: 0 })
+    gsap.set(strokePaths, {
+      strokeDasharray: 1000,
+      strokeDashoffset: 1000,
+    })
 
     if (continueContainer && continueBtn) {
-      gsap.set(continueContainer, {
-        pointerEvents: 'none',
-      })
+      gsap.set(continueContainer, { pointerEvents: 'none' })
       gsap.set(continueBtn, {
         opacity: 0,
-        y: () => window.innerHeight * 0.7, // Deep below screen so it visibly glides up on scroll
+        y: () => window.innerHeight * 0.7,
         pointerEvents: 'none',
       })
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
-    // 2. Entrance Animation Timeline: P → O → R → T → F → O → L → I → O
-    // Each letter enters rising smoothly from below with a deliberate cinematic glide
-    // ──────────────────────────────────────────────────────────────────────────
+    // 2. Entrance Animation Timeline: P -> O -> R -> T -> F -> O -> L -> I -> O
+    // Combines smooth upward rise with calligraphic ink-draw stroke sweep
     const entranceTl = gsap.timeline({
-      delay: 0.2,
+      delay: 0.15,
       onComplete: () => {
         ScrollTrigger.refresh()
       },
@@ -99,37 +144,47 @@ export default function PortfolioTypographyHero({
     entranceTimelineRef.current = entranceTl
 
     entranceWrappers.forEach((wrapper, index) => {
+      const startTime = index * (isMobile ? 0.085 : 0.11)
+      const strokePath = strokePathsRef.current[index]
+
       entranceTl.fromTo(
         wrapper,
         {
-          y: () => window.innerHeight * 0.95,
+          y: () => window.innerHeight * 0.92,
           opacity: 0,
         },
         {
           y: 0,
           opacity: 1,
-          duration: isMobile ? 0.9 : 1.1,
+          duration: isMobile ? 0.85 : 1.05,
           ease: 'power3.out',
         },
-        index * (isMobile ? 0.09 : 0.12) // Controlled sequence so each letter has its distinct rising moment
+        startTime
       )
+
+      if (strokePath) {
+        entranceTl.fromTo(
+          strokePath,
+          { strokeDashoffset: 1000 },
+          {
+            strokeDashoffset: 0,
+            duration: isMobile ? 0.95 : 1.2,
+            ease: 'power2.out',
+          },
+          startTime + 0.06
+        )
+      }
     })
 
-    // ──────────────────────────────────────────────────────────────────────────
     // 3. Scroll-Driven Sequential Exit Animation (GSAP ScrollTrigger Pinned)
-    // Strictly sequence: P → O → R → T → F → O → L → I → O one by one
-    // Each letter travels exactly the distance needed to clear the top edge,
-    // immediately handing off to the next letter with ZERO dead scroll gaps!
-    // ──────────────────────────────────────────────────────────────────────────
     const exitTl = gsap.timeline({
       paused: true,
-      defaults: { ease: 'none' }, // Linear scrub within each letter ensures smooth, continuous scroll response
+      defaults: { ease: 'none' },
     })
     exitTimelineRef.current = exitTl
 
     exitWrappers.forEach((wrapper) => {
       if (!wrapper) return
-      // Calculate dynamic exit distance: ensures letter clears top of viewport with safety buffer
       const getLetterExitDistance = () => {
         const rect = wrapper.getBoundingClientRect()
         if (rect && rect.bottom > 0) {
@@ -144,11 +199,7 @@ export default function PortfolioTypographyHero({
       })
     })
 
-    // ──────────────────────────────────────────────────────────────────────────
     // 4. "CLICK TO CONTINUE" Final Reveal: Smooth Rise Up From Bottom
-    // Strictly revealed AFTER the final 'O' completes its exit
-    // Glides upward from below (y: 70vh -> 0) while fading in on scroll
-    // ──────────────────────────────────────────────────────────────────────────
     if (continueContainer && continueBtn) {
       exitTl.fromTo(
         continueBtn,
@@ -163,11 +214,7 @@ export default function PortfolioTypographyHero({
           ease: 'power1.out',
           onUpdate: function () {
             const prog = this.progress()
-            if (prog > 0.05) {
-              continueBtn.style.pointerEvents = 'auto'
-            } else {
-              continueBtn.style.pointerEvents = 'none'
-            }
+            continueBtn.style.pointerEvents = prog > 0.05 ? 'auto' : 'none'
           },
           onReverseComplete: () => {
             continueBtn.style.pointerEvents = 'none'
@@ -176,7 +223,6 @@ export default function PortfolioTypographyHero({
         '+=0.1'
       )
 
-      // Hold milestone at center of screen so the user can easily see and click it
       exitTl.to({}, { duration: 1.0 })
     }
 
@@ -208,14 +254,12 @@ export default function PortfolioTypographyHero({
       className="relative w-full h-screen overflow-hidden select-none pointer-events-none"
       style={{ zIndex: 25 }}
     >
-      {/* 
-        Exact Reference Letter Typography:
-        Extracted directly from the reference Canva composition.
-        Each letter sits at its exact percentage coordinates matching the Torii scene.
-      */}
       <div className="absolute inset-0 w-full h-full pointer-events-none">
         {PORTFOLIO_VECTORS.map((item, index) => {
           const layout = getLetterLayout(item, isMobile)
+          const isHovered = hoveredIdx === index
+          const isPressed = pressedIdx === index
+
           return (
             <div
               key={item.id}
@@ -227,39 +271,104 @@ export default function PortfolioTypographyHero({
                 height: `${layout.heightPct}%`,
               }}
             >
-              {/* ScrollTrigger exit wrapper (translates smoothly up beyond top of viewport) */}
+              {/* ScrollTrigger exit wrapper */}
               <div
                 ref={(el) => {
                   exitWrappersRef.current[index] = el
                 }}
                 className="w-full h-full will-change-transform pointer-events-none"
               >
-                {/* GSAP entrance wrapper (translates smoothly up from bottom upon load) */}
+                {/* GSAP entrance wrapper */}
                 <div
                   ref={(el) => {
                     entranceWrappersRef.current[index] = el
                   }}
                   className="w-full h-full will-change-transform pointer-events-none"
                   style={{
-                    transform: 'translateY(95vh)',
+                    transform: 'translateY(92vh)',
                     opacity: 0,
                   }}
                 >
-                  {/* 
-                    Individual Letter SVG Vector:
-                    - SVG has pointer-events: none so empty space around letter NEVER triggers hover
-                    - Only the <path> has pointer-events: all so hover/touch triggers ONLY on the letter itself!
-                  */}
-                  <svg
-                    viewBox={item.viewBox}
-                    className="portfolio-letter-svg w-full h-full overflow-visible select-none"
+                  {/* Depth-weighted cursor parallax wrapper */}
+                  <div
+                    ref={(el) => {
+                      parallaxWrappersRef.current[index] = el
+                    }}
+                    className="w-full h-full will-change-transform pointer-events-none"
                   >
-                    <path
-                      d={item.d}
-                      fillRule="evenodd"
-                      className="portfolio-letter-path"
-                    />
-                  </svg>
+                    {/* Visual glyph layer lifts cleanly while hit-target stays stationary */}
+                    <svg
+                      viewBox={item.viewBox}
+                      className="portfolio-letter-svg w-full h-full overflow-visible select-none"
+                    >
+                      <defs>
+                        <clipPath id={`ink-clip-${item.id}`}>
+                          <path d={item.d} fillRule="evenodd" />
+                        </clipPath>
+                      </defs>
+
+                      {/* Animated visual glyph group */}
+                      <g
+                        className="portfolio-letter-visual"
+                        style={{
+                          transform: isPressed
+                            ? 'translateY(1px) scale(0.95)'
+                            : isHovered
+                              ? 'translateY(-4px)'
+                              : 'translateY(0)',
+                          transformOrigin: 'center center',
+                        }}
+                      >
+                        {/* Liquid-ink fill sweep rising from bottom on hover */}
+                        <rect
+                          x="-6"
+                          y="-6"
+                          width={item.width + 12}
+                          height={item.height + 12}
+                          fill="#8A0000"
+                          clipPath={`url(#ink-clip-${item.id})`}
+                          className="portfolio-letter-ink"
+                          style={{
+                            clipPath: isHovered
+                              ? 'inset(0% 0% 0% 0%)'
+                              : 'inset(100% 0% 0% 0%)',
+                          }}
+                        />
+
+                        {/* Primary calligraphic #8A0000 outline with ink-draw entrance */}
+                        <path
+                          ref={(el) => {
+                            strokePathsRef.current[index] = el
+                          }}
+                          d={item.d}
+                          pathLength={1000}
+                          fillRule="evenodd"
+                          className="portfolio-letter-outline"
+                        />
+                      </g>
+
+                      {/* Stationary invisible hit-target path: never moves on hover so pointer stays locked */}
+                      <path
+                        d={item.d}
+                        fillRule="evenodd"
+                        fill="transparent"
+                        stroke="transparent"
+                        strokeWidth={6}
+                        className="portfolio-letter-hit"
+                        onPointerEnter={() => setHoveredIdx(index)}
+                        onPointerLeave={() => {
+                          setHoveredIdx((prev) => (prev === index ? null : prev))
+                          setPressedIdx((prev) => (prev === index ? null : prev))
+                        }}
+                        onPointerDown={() => setPressedIdx(index)}
+                        onPointerUp={() => setPressedIdx(null)}
+                        onPointerCancel={() => {
+                          setHoveredIdx(null)
+                          setPressedIdx(null)
+                        }}
+                      />
+                    </svg>
+                  </div>
                 </div>
               </div>
             </div>
@@ -267,14 +376,7 @@ export default function PortfolioTypographyHero({
         })}
       </div>
 
-      {/* 
-        Exact Original "Click to continue" Milestone Reveal:
-        - Outlined uppercase typography matching exact original design (font-movement, WebkitTextStroke: '2px #161216')
-        - Strictly hidden during initial load, entrance, and letter exits
-        - pointer-events: none while hidden so it never intercepts letter hovers
-        - Glides smoothly up from the bottom (y: 70vh -> 0) while scrolling past the 9th letter
-        - On hover: fills solidly with #161216 via .continue-hero-title:hover
-      */}
+      {/* "Click to continue" Milestone Reveal */}
       <div
         ref={continueContainerRef}
         className="absolute inset-0 flex items-center justify-center select-none pointer-events-none w-full h-full z-30"
@@ -282,8 +384,9 @@ export default function PortfolioTypographyHero({
         <button
           ref={continueBtnRef}
           id="continue-btn"
+          type="button"
           onClick={onContinue}
-          className="continue-hero-btn pointer-events-none opacity-0 cursor-pointer text-center inline-flex items-center justify-center py-2.5 px-5 sm:py-4 sm:px-8 rounded-2xl transition-transform duration-200 hover:scale-[1.02] will-change-transform max-w-[95vw]"
+          className="continue-hero-btn pointer-events-none opacity-0 cursor-pointer text-center inline-flex items-center justify-center py-3 px-6 sm:py-4 sm:px-8 rounded-2xl transition-transform duration-200 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8A0000] will-change-transform max-w-[95vw]"
         >
           <h2
             className="continue-hero-title whitespace-nowrap text-xl sm:text-3xl md:text-5xl lg:text-7xl xl:text-8xl 2xl:text-9xl font-bold font-movement uppercase tracking-wider text-center"

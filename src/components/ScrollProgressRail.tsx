@@ -28,14 +28,17 @@ export default function ScrollProgressRail() {
   }, [])
 
   return (
-    <div className="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-40 hidden sm:flex flex-col items-center gap-2 select-none pointer-events-none">
+    <div
+      className="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-40 hidden sm:flex flex-col items-center gap-2 select-none pointer-events-none"
+      aria-hidden="true"
+    >
       {/* Minimal Shrine Walk Rail Track */}
-      <div className="relative flex flex-col items-center py-2 px-1 rounded-full bg-black/[0.08] backdrop-blur-md border border-black/10 shadow-sm w-3 h-32">
-        {/* Continuous Active Fill Line */}
+      <div className="relative flex flex-col items-center py-2 px-1 rounded-full bg-black/[0.06] backdrop-blur-md border border-black/[0.08] w-3 h-32">
+        {/* Continuous Active Fill Line (GPU scaleY) */}
         <div className="absolute top-2 bottom-2 w-[2px] bg-black/10 rounded-full overflow-hidden">
           <div
-            className="w-full bg-gradient-to-b from-[#c93b2b] to-[#8a2318] transition-all duration-100 rounded-full"
-            style={{ height: `${scrollProgress * 100}%` }}
+            className="w-full h-full origin-top bg-[#8A0000] transition-transform duration-100 ease-out rounded-full"
+            style={{ transform: `scaleY(${scrollProgress})` }}
           />
         </div>
       </div>
