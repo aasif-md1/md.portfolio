@@ -301,12 +301,6 @@ export default function PortfolioTypographyHero({
                       viewBox={item.viewBox}
                       className="portfolio-letter-svg w-full h-full overflow-visible select-none"
                     >
-                      <defs>
-                        <clipPath id={`ink-clip-${item.id}`}>
-                          <path d={item.d} fillRule="evenodd" />
-                        </clipPath>
-                      </defs>
-
                       {/* Animated visual glyph group */}
                       <g
                         className="portfolio-letter-visual"
@@ -319,14 +313,11 @@ export default function PortfolioTypographyHero({
                           transformOrigin: 'center center',
                         }}
                       >
-                        {/* Liquid-ink fill sweep rising from bottom on hover */}
-                        <rect
-                          x="-6"
-                          y="-6"
-                          width={item.width + 12}
-                          height={item.height + 12}
+                        {/* Liquid-ink fill sweep rising from bottom strictly inside the letter path */}
+                        <path
+                          d={item.d}
+                          fillRule="evenodd"
                           fill="#8A0000"
-                          clipPath={`url(#ink-clip-${item.id})`}
                           className="portfolio-letter-ink"
                           style={{
                             clipPath: isHovered
