@@ -9,7 +9,6 @@ An interactive 3D web portfolio built to deliver smooth, scroll-driven storytell
 - **Shading & Performance:** Custom low-poly toon shading and inverted-hull cell outlines instead of heavy post-processing passes, paired with `matrixAutoUpdate = false` on static meshes
 - **Animations & Typography:** [Anime.js](https://animejs.com/) timelines synced to a single `requestAnimationFrame` loop, using **Space Grotesk** and the **Movement** variable font
 - **UI & Showcase:** Interactive project list with live hover previews, GitHub repository links, and live deployment links
-- **Hosting:** Deployed as a zero-build static site on Vercel
 
 ## Project Structure
 
@@ -22,13 +21,3 @@ An interactive 3D web portfolio built to deliver smooth, scroll-driven storytell
 ├── img/                # Preloader animation, icons, and project preview image
 └── js/                 # Anime.js and Draco WASM decoder
 ```
-
-## Local Development
-
-Serve the root directory using any static HTTP server:
-
-```bash
-python -m http.server 4173
-```
-
-Then open `http://localhost:4173/` in your browser.
