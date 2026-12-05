@@ -1,3 +1,0 @@
-User-agent: *
-Allow: /
-Sitemap: https://mdportfolio-eta.vercel.app/sitemap.xml
